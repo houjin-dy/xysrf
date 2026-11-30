@@ -39,6 +39,13 @@ function entries(bytes) {
     await page.goto(pathToFileURL(path.resolve(__dirname, 'index.html')).href);
     await page.waitForSelector('.resource-card');
     assert.match(await page.locator('#totalCount').innerText(), /169/);
+    assert.equal(await page.locator('#moduleTabs button').count(), 19);
+    assert.match(await page.locator('#moduleTabs').innerText(), /键盘区域-按键.*键盘背景/s);
+    assert.equal(await page.locator('#moduleTabs').getByText('按键文字颜色').count(), 0);
+    await page.locator('#moduleTabs button').filter({ hasText: '键盘背景' }).click();
+    assert.equal(await page.locator('.resource-card').count(), 2);
+    await page.locator('#moduleTabs button').filter({ hasText: '全部模块' }).click();
+    assert.equal(await page.locator('#moduleTabs button[aria-current="page"]').count(), 1);
     assert.equal(await page.locator('input[type="color"]').count(), 0);
     const png = async (nine, shade = '#4268e8') => Buffer.from(await page.evaluate(({ nine, shade }) => {
       const c = document.createElement('canvas'); c.width = c.height = 20;

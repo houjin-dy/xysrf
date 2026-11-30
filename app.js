@@ -3,7 +3,7 @@
   const C = ThemeCore, resources = THEME_RESOURCES;
   const $ = id => document.getElementById(id);
   const assignments = new Map(), pending = [], slotVersions = new Map();
-  let nextPendingId = 1, busy = 0, toastTimer, page = 0;
+  let nextPendingId = 1, busy = 0, toastTimer, page = 0, activeCategory = '';
   const esc = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const modeName = mode => mode === 'night' ? '深色' : '浅色';
   const paths = (r, mode) => r.locations.filter(dir => C.isNight(dir) === (mode === 'night')).map(dir => dir + '/' + r.fileName);
@@ -28,7 +28,7 @@
     return `<div class="slot ${filled.length ? 'filled' : ''}"><div class="slot-title">${mode === 'night' ? '◐' : '☀'} ${modeName(mode)}</div><div class="slot-preview">${thumb}<div class="${filled.length ? 'slot-file' : 'slot-empty'}">${asset ? esc(asset.file.name) : '还没有素材'}<small>${esc(details)}${asset?.width ? ` · ${asset.width}×${asset.height}px` : ''}</small></div></div>${directoryChoice}<div class="slot-actions"><button data-upload="${index}:${mode}">${filled.length ? '更换 / 补全' : '上传素材'}</button>${filled.length ? `<button class="clear" data-clear="${index}:${mode}">取消分配</button>` : ''}</div><input type="file" data-file-input="${index}:${mode}" accept="${r.format === '.9.png' ? '.9.png' : r.format}"></div>`;
   }
   function renderCards() {
-    const q = $('search').value.trim().toLowerCase(), category = $('category').value, status = $('filterStatus').value;
+    const q = $('search').value.trim().toLowerCase(), category = activeCategory, status = $('filterStatus').value;
     const shown = resources.map((r, i) => ({ r, i })).filter(({ r }) => {
       if (category && category !== r.category) return false;
       if (q && ![r.name, r.fileName, r.category, ...r.locations].join(' ').toLowerCase().includes(q)) return false;
@@ -148,7 +148,14 @@
   }
   function fromInput(files) { return Array.from(files).map(file => ({ file, path: file.webkitRelativePath || file.name })); }
   const categories = [...new Set(resources.map(r => r.category))];
-  categories.forEach(category => $('category').add(new Option(category, category)));
+  $('moduleTabs').innerHTML = [{ category: '', count: resources.length }, ...categories.map(category => ({ category, count: resources.filter(r => r.category === category).length }))]
+    .map(({ category, count }) => `<button type="button" data-category="${esc(category)}" aria-current="${category ? 'false' : 'page'}">${esc(category || '全部模块')} <span>${count}</span></button>`).join('');
+  $('moduleTabs').onclick = event => {
+    const tab = event.target.closest('[data-category]'); if (!tab) return;
+    activeCategory = tab.dataset.category; page = 0;
+    $('moduleTabs').querySelectorAll('[data-category]').forEach(button => button.setAttribute('aria-current', button === tab ? 'page' : 'false'));
+    renderCards(); document.querySelector('.catalog').scrollIntoView({ block: 'start' });
+  };
   $('pickFiles').onclick = () => $('batchFiles').click(); $('pickFolder').onclick = () => $('folderFiles').click();
   $('dropzone').onclick = () => $('batchFiles').click();
   $('dropzone').onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); $('batchFiles').click(); } };
@@ -160,7 +167,7 @@
     try { const files = await collectEntries(event.dataTransfer.items); await addBatch(files.length ? files : fromInput(event.dataTransfer.files)); }
     catch (error) { notify('无法读取拖入的文件夹：' + error.message); }
   });
-  ['search', 'category', 'filterStatus'].forEach(id => $(id).addEventListener(id === 'search' ? 'input' : 'change', () => { page = 0; renderCards(); }));
+  ['search', 'filterStatus'].forEach(id => $(id).addEventListener(id === 'search' ? 'input' : 'change', () => { page = 0; renderCards(); }));
   $('prevPage').onclick = () => { page--; renderCards(); $('pager').scrollIntoView({ block: 'nearest' }); };
   $('nextPage').onclick = () => { page++; renderCards(); document.querySelector('.catalog').scrollIntoView({ block: 'start' }); };
   $('resourceList').onclick = async event => {
